@@ -1,0 +1,17 @@
+name: isoaniso
+channels:
+  - conda-forge
+dependencies:
+  - python>=3.10
+  - numpy
+  - scipy
+  - pyfai>=2023.1
+  - h5py
+  - numba>=0.58          # GPU path (needs an NVIDIA driver; CUDA toolkit below)
+  - cuda-nvcc
+  - cuda-nvrtc
+  - pytest
+  - pip
+  - pip:
+      - extra_geom       # CrystFEL .geom files (EuXFEL detectors)
+      - karabo_bridge    # online client only

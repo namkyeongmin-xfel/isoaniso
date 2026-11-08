@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "isoaniso"
+version = "1.0.0"
+description = "Fast isotropic/anisotropic decomposition of 2D X-ray scattering images (CPU and GPU)"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "pyFAI>=2023.1", "h5py"]
+
+[project.optional-dependencies]
+gpu = ["numba>=0.58"]
+euxfel = ["extra_geom", "karabo_bridge"]
+test = ["pytest"]
+
+[project.scripts]
+isoaniso = "isoaniso.cli:main"
+
+[tool.setuptools]
+packages = ["isoaniso"]
