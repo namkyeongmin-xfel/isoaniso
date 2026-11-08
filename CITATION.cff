@@ -3,7 +3,7 @@ message: "If you use this software, please cite the article and this software."
 title: "isoaniso: online isotropic/anisotropic decomposition of X-ray scattering"
 version: 1.0.0
 license: MIT
-repository-code: "https://github.com/OWNER/isoaniso"
+repository-code: "https://github.com/namkyeongmin-xfel/isoaniso"
 authors:
   - family-names: Nam
     given-names: Kyeongmin
