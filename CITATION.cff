@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite the article and this software."
 title: "isoaniso: online isotropic/anisotropic decomposition of X-ray scattering"
-version: 1.0.0
+version: 1.1.0
 license: MIT
 repository-code: "https://github.com/namkyeongmin-xfel/isoaniso"
 authors:
@@ -12,7 +12,7 @@ authors:
 # doi: 10.5281/zenodo.XXXXXXX   (filled in after the first Zenodo release)
 preferred-citation:
   type: article
-  title: "Online isotropic/anisotropic decomposition of X-ray scattering at a megahertz-repetition-rate XFEL"
+  title: "Fast online separation of isotropic and anisotropic X-ray scattering at megahertz free-electron lasers"
   authors:
     - family-names: Nam
       given-names: Kyeongmin

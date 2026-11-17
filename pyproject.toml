@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "isoaniso"
-version = "1.0.0"
+version = "1.1.0"
 description = "Fast isotropic/anisotropic decomposition of 2D X-ray scattering images (CPU and GPU)"
 readme = "README.md"
 license = {text = "MIT"}

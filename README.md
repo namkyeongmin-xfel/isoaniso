@@ -61,6 +61,8 @@ python online/bridge_client.py --endpoint tcp://<host>:<port> --op operator.npz 
   so per-cell bad pixels of corrected AGIPD data do not bias the result. `--mode cake` is faster when the static mask
   already covers all bad pixels.
 - Modules delivered as (fast, slow) instead of (slow, fast) are detected and handled automatically.
+- `--dtype float16` or `--dtype uint8 --scale <one photon>` sends the images to the GPU as half-precision values or
+  as 8-bit photon counts, which halves or quarters the host-to-GPU copy, usually the longest step. See *Transfer types*.
 - `--live live.npy` keeps a running ON-OFF curve. The pairing in `alternate_pairs()` is a placeholder
   (frame 2i = ON, 2i+1 = OFF). Replace it with the laser pulse pattern of your experiment.
 
@@ -80,6 +82,21 @@ The GPU path uses FP32. The tests compare it with the FP64 CPU path (relative er
 In `cake`/`folded` modes NaN and inf pixels are set to zero, so they must be in the static mask; `dynamic` mode
 excludes them frame by frame.
 
+## Transfer types
+
+The images can be copied to the GPU in three types; the GPU converts them to FP32 before any arithmetic.
+
+| `dtype` | bytes/pixel | values | change of the result |
+|---|---|---|---|
+| `float32` (default) | 4 | as delivered | none |
+| `float16` | 2 | relative rounding ≤ 4.9e-4, \|x\| ≤ 65504 (larger values become inf and are treated as bad pixels) | small, far below the shot noise of weak scatterers |
+| `uint8` | 1 | photon counts `q = clip(rint(x / scale), 0, 255)`, the GPU uses `q * scale` | the rounding to whole photons; suited to weak scattering (a few tens of photons per pixel at most) and to monitoring |
+
+For corrected AGIPD data in keV at 9.3 keV, `scale` is the measured one-photon value (e.g. 9.055).
+`gpu.to_transfer(frames, dtype, scale)` gives the transfer form on the CPU; `GpuDecomposer(..., dtype=, scale=)` and
+`bridge_client.py --dtype --scale` use it. With water data from EuXFEL, float16 changed the accumulated ANISO curve
+by about 6e-4 of its statistical error and 8-bit counts by about 0.2.
+
 ## Tests
 
 ```bash
@@ -95,7 +112,7 @@ The online end-to-end test is skipped in the simulator unless `ISOANISO_SLOW_TES
 isoaniso/geometry.py   PONI / CrystFEL geometry -> pyFAI integrator, mask loading
 isoaniso/operator.py   operator construction (B, den, R, normalization row), save/load
 isoaniso/cpu.py        CPU reference (FP64)
-isoaniso/gpu.py        CUDA kernels and GpuDecomposer (FP32, one train per call)
+isoaniso/gpu.py        CUDA kernels and GpuDecomposer (FP32 arithmetic, one train per call; FP32/FP16/uint8 transfer)
 isoaniso/cli.py        command line tools
 online/                Karabo bridge client for online analysis
 examples/              quick start
