@@ -22,8 +22,8 @@ class FakeClient:
                 'SPB_IRU_LIC/MDL/OPT_DLY_Z': {'actualPosition.value': 0.1 * self.i}}
         return data, {'x': {'timestamp.tid': 1000 + self.i}}
 
-@pytest.mark.parametrize('transposed', [False, True])
-def test_bridge_client(setup, tmp_path, transposed):
+@pytest.mark.parametrize('transposed,dtype', [(False, 'float32'), (True, 'float32'), (False, 'float16')])
+def test_bridge_client(setup, tmp_path, transposed, dtype):
     if not gpu.available():
         pytest.skip('no GPU and no CUDA simulator')
     if os.environ.get('NUMBA_ENABLE_CUDASIM') == '1' and not os.environ.get('ISOANISO_SLOW_TESTS'):
@@ -32,7 +32,8 @@ def test_bridge_client(setup, tmp_path, transposed):
     op, f = setup['op'], setup['frames'][:4]
     op.save(tmp_path / 'op.npz')
     a = bridge_client.parse(['--endpoint', 'fake', '--op', str(tmp_path / 'op.npz'), '--kmax', '4', '--modshape', '6', '96',
-                             '--nrecv', '1', '--qdepth', '1', '--ntrains', '6', '--outdir', str(tmp_path), '--report-every', '1'])
+                             '--nrecv', '1', '--qdepth', '1', '--ntrains', '6', '--outdir', str(tmp_path), '--report-every', '1',
+                             '--dtype', dtype])
     s = bridge_client.run(a, make_client=lambda ep: FakeClient(f, transposed))
     assert s['trains'] == 6
     S, eta = cpu.decompose(f, op, dynamic_mask=True)
@@ -42,5 +43,6 @@ def test_bridge_client(setup, tmp_path, transposed):
         assert list(h['pulse_id'][:4]) == [0, 8, 16, 24]
         iso, aniso = h['iso'][:4], h['aniso'][:4]
     v = np.isfinite(S[:, 0])
-    assert np.linalg.norm(iso[v] - S[:, 0][v]) / np.linalg.norm(S[:, 0][v]) < 1e-5
-    assert np.linalg.norm(aniso[v] - S[:, 1][v]) / np.linalg.norm(S[:, 1][v]) < 1e-5
+    tol = 1e-5 if dtype == 'float32' else 1e-3                           # float16 transfer: rounding of the images
+    assert np.linalg.norm(iso[v] - S[:, 0][v]) / np.linalg.norm(S[:, 0][v]) < tol
+    assert np.linalg.norm(aniso[v] - S[:, 1][v]) / np.linalg.norm(S[:, 1][v]) < tol
