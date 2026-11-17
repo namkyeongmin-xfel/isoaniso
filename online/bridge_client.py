@@ -10,6 +10,11 @@ Saving:
   --save FILE  : everything into one file.
 Saved per frame: iso, aniso, eta, train_id, pulse_id; per train: train_id, first frame, frame count, delay stage.
 
+Transfer type (--dtype): float32 (default), float16 or uint8 photon counts (--scale = value of one photon in the
+units of the stream, e.g. 9.055 for AGIPD CORR data in keV). The GPU copy takes half or a quarter of the time;
+float16 is close to float32, uint8 changes the result more and suits weak scattering (few photons per pixel) and
+monitoring. If the stream does not already deliver this type, the receivers convert each train on the CPU.
+
 Example:
   python online/bridge_client.py --endpoint tcp://exflong104-ib:55555 --op operator.npz --outdir /gpfs/.../usr/iso_aniso --pin
 """
@@ -141,12 +146,13 @@ def run(a, make_client=None):
     from numba import cuda
     op = Operator.load(a.op)
     nmod, (ns, nf) = a.nmod, a.modshape
-    decs = {False: gpu.GpuDecomposer(op, kmax=a.kmax, mode=a.mode)}       # transposed-module operator made on demand
+    dt = gpu.DTYPES[a.dtype]
+    decs = {False: gpu.GpuDecomposer(op, kmax=a.kmax, mode=a.mode, dtype=a.dtype, scale=a.scale)}   # transposed: on demand
     npix, stride = op.npix, decs[False].stride
     # host staging buffers, reused for every train
     pool = queue.Queue()
     for _ in range(a.qdepth + a.nrecv + 1):
-        buf = cuda.pinned_array(a.kmax * npix, np.float32) if a.pin else np.empty(a.kmax * npix, np.float32)
+        buf = cuda.pinned_array(a.kmax * npix, dt) if a.pin else np.empty(a.kmax * npix, dt)
         buf.fill(0)                                                      # touch pages before the first train
         pool.put(buf)
     # ring of pinned result buffers, so the GPU never waits for the disk
@@ -160,6 +166,11 @@ def run(a, make_client=None):
     if make_client is None:
         from karabo_bridge import Client
         make_client = lambda ep: Client(ep, sock='REQ', timeout=a.timeout)
+    def put(dst, x):
+        if dt is np.float32 or x.dtype == dt:
+            np.copyto(dst, x, casting='unsafe')
+        else:
+            dst[...] = gpu.to_transfer(x, a.dtype, a.scale)                 # CPU conversion (stream sends another type)
     def receiver(rid):
         try:
             c = make_client(eps[rid % len(eps)])
@@ -180,13 +191,13 @@ def run(a, make_client=None):
                     else:
                         raise ValueError(f'unexpected image shape {obj.shape}')
                     assert Kp <= a.kmax, (Kp, a.kmax)
-                    np.copyto(buf[:Kp * npix], obj.reshape(-1), casting='unsafe')
+                    put(buf[:Kp * npix], obj.reshape(-1))
                 else:
                     Kp, layout = next(iter(obj.values())).shape[0], 0
                     assert Kp <= a.kmax, (Kp, a.kmax)
                     v4 = buf[:Kp * npix].reshape(Kp, nmod, -1)
                     for m, x in obj.items():
-                        v4[:, m] = x.reshape(Kp, -1)
+                        put(v4[:, m], x.reshape(Kp, -1))
                 item = (int(tid), buf, Kp, layout, transposed, pulse_ids(pid, Kp), delay, run_no, state)
                 while not stop.is_set():
                     try:
@@ -208,7 +219,8 @@ def run(a, make_client=None):
                     raise RuntimeError('; '.join(errors))
                 continue
             if transposed not in decs:
-                decs[transposed] = gpu.GpuDecomposer(op.module_transposed(nmod, ns, nf), kmax=a.kmax, mode=a.mode)
+                decs[transposed] = gpu.GpuDecomposer(op.module_transposed(nmod, ns, nf), kmax=a.kmax, mode=a.mode,
+                                                     dtype=a.dtype, scale=a.scale)
             dec = decs[transposed]
             dec.run(buf, Kp, layout=layout, modpix=ns * nf)
             pool.put(buf)                                                # buffer can be refilled once copied to the GPU
@@ -244,6 +256,9 @@ def parse(argv=None):
                    help='dynamic = per-frame NaN mask (safe for corrected AGIPD data); cake/folded = static mask, faster')
     p.add_argument('--nrecv', type=int, default=2); p.add_argument('--qdepth', type=int, default=2)
     p.add_argument('--kmax', type=int, default=352, help='max frames per train')
+    p.add_argument('--dtype', choices=['float32', 'float16', 'uint8'], default='float32',
+                   help='type of the images copied to the GPU (float16/uint8: shorter transfer, see module doc)')
+    p.add_argument('--scale', type=float, default=1.0, help='value of one count for --dtype uint8 (e.g. 9.055 keV)')
     p.add_argument('--nmod', type=int, default=16, help='detector modules (AGIPD1M = 16)')
     p.add_argument('--modshape', type=int, nargs=2, default=(512, 128), help='module shape (slow, fast) of the operator')
     p.add_argument('--pin', action='store_true', help='pinned host buffers (faster H2D)')
