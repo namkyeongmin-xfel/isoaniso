@@ -10,7 +10,7 @@ Typical use:
 from .operator import Operator, build_operator, p2_basis
 from . import cpu, gpu, geometry
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 def decompose(frames, op, use_gpu=None, kmax=352, mode='cake'):
     """Decompose frames on the GPU if one is visible (FP32), otherwise on the CPU (FP64).
