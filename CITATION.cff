@@ -8,7 +8,7 @@ authors:
   - family-names: Nam
     given-names: Kyeongmin
     affiliation: "Pohang University of Science and Technology (POSTECH)"
-# add co-authors here
+    orcid: "https://orcid.org/0000-0002-4974-3564"
 doi: 10.5281/zenodo.24578810
 preferred-citation:
   type: article
@@ -16,5 +16,6 @@ preferred-citation:
   authors:
     - family-names: Nam
       given-names: Kyeongmin
+      orcid: "https://orcid.org/0000-0002-4974-3564"
   journal: "Journal of Synchrotron Radiation"
   year: 2026
