@@ -9,7 +9,7 @@ authors:
     given-names: Kyeongmin
     affiliation: "Pohang University of Science and Technology (POSTECH)"
 # add co-authors here
-# doi: 10.5281/zenodo.XXXXXXX   (filled in after the first Zenodo release)
+doi: 10.5281/zenodo.24578810
 preferred-citation:
   type: article
   title: "Fast online separation of isotropic and anisotropic X-ray scattering at megahertz free-electron lasers"
