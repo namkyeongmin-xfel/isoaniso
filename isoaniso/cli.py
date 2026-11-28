@@ -1,4 +1,5 @@
-"""Command line tools.
+"""
+Command line tools.
   isoaniso build     --poni det.poni | --geom det.geom --distance 0.12 --energy 9.3   --mask good.npy -o op.npz
   isoaniso decompose --op op.npz --frames frames.npy -o result.h5 [--cpu]
 """
@@ -7,11 +8,13 @@ import numpy as np
 from . import geometry, cpu, gpu
 from .operator import Operator, build_operator
 
+
 def cmd_build(a):
     if a.poni:
         ai = geometry.from_poni(a.poni, energy_keV=a.energy)
     else:
         ai = geometry.from_crystfel(a.geom, a.distance, a.energy, detector=a.detector)
+
     shape = tuple(ai.detector.shape)
     good = geometry.load_mask(a.mask, shape, true_is_good=not a.mask_true_is_bad) if a.mask else np.ones(shape, bool)
     t = time.perf_counter()
@@ -21,24 +24,32 @@ def cmd_build(a):
     op.save(a.out)
     print(f'operator saved to {a.out} ({time.perf_counter() - t:.1f} s):', json.dumps(op.meta))
 
+
 def cmd_decompose(a):
     op = Operator.load(a.op)
     frames = np.load(a.frames, mmap_mode='r')
     use_gpu = gpu.available() and not a.cpu
     t = time.perf_counter()
+
     if use_gpu:
         S, eta = gpu.GpuDecomposer(op, kmax=a.kmax, mode=a.mode).decompose(frames)
     else:
         S, eta = cpu.decompose(frames, op, dynamic_mask=(a.mode == 'dynamic'))
+
     dt = time.perf_counter() - t
     import h5py
+
     with h5py.File(a.out, 'w') as f:
         f['q'] = op.q; f['iso'] = S[:, 0]; f['aniso'] = S[:, 1]
+
         if eta is not None:
             f['eta'] = eta
+
         f.attrs['device'] = 'gpu' if use_gpu else 'cpu'
         f.attrs['operator_meta'] = json.dumps(op.meta)
+
     print(f'{len(S)} frames on {"GPU" if use_gpu else "CPU"} in {dt:.2f} s -> {a.out}')
+
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog='isoaniso')
@@ -63,9 +74,12 @@ def main(argv=None):
                    help='dynamic = per-frame NaN mask (use when bad pixels change from frame to frame)')
     d.add_argument('-o', '--out', default='result.h5')
     a = p.parse_args(argv)
+
     if a.cmd == 'build' and a.geom and (a.distance is None or a.energy is None):
         p.error('--geom needs --distance and --energy')
+
     {'build': cmd_build, 'decompose': cmd_decompose}[a.cmd](a)
+
 
 if __name__ == '__main__':
     main()

@@ -1,4 +1,5 @@
-"""isoaniso: fast isotropic/anisotropic (P0/P2) decomposition of 2D X-ray scattering images.
+"""
+isoaniso: fast isotropic/anisotropic (P0/P2) decomposition of 2D X-ray scattering images.
 
 Typical use:
     from isoaniso import geometry, build_operator, Operator, decompose
@@ -12,11 +13,16 @@ from . import cpu, gpu, geometry
 
 __version__ = '1.1.0'
 
+
 def decompose(frames, op, use_gpu=None, kmax=352, mode='cake'):
-    """Decompose frames on the GPU if one is visible (FP32), otherwise on the CPU (FP64).
-    mode: 'cake' or 'folded' (static mask), 'dynamic' (per-frame NaN mask, see gpu.GpuDecomposer)."""
+    """
+    Decompose frames on the GPU if one is visible (FP32), otherwise on the CPU (FP64).
+    mode: 'cake' or 'folded' (static mask), 'dynamic' (per-frame NaN mask, see gpu.GpuDecomposer).
+    """
     if use_gpu is None:
         use_gpu = gpu.available()
+
     if use_gpu:
         return gpu.GpuDecomposer(op, kmax=kmax, mode=mode).decompose(frames)
+
     return cpu.decompose(frames, op, dynamic_mask=(mode == 'dynamic'))
