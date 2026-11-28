@@ -90,7 +90,7 @@ The images can be copied to the GPU in three types; the GPU converts them to FP3
 |---|---|---|---|
 | `float32` (default) | 4 | as delivered | none |
 | `float16` | 2 | relative rounding ≤ 4.9e-4, \|x\| ≤ 65504 (larger values become inf and are treated as bad pixels) | small, far below the shot noise of weak scatterers |
-| `uint8` | 1 | photon counts `q = clip(rint(x / scale), 0, 255)`, the GPU uses `q * scale` | the rounding to whole photons; suited to weak scattering (a few tens of photons per pixel at most) and to monitoring |
+| `uint8` | 1 | photon counts `q = clip(rint(x / scale), 0, 255)`, the GPU uses `q * scale` | the rounding to whole photons; meant for live monitoring of weak scattering (a few tens of photons per pixel at most) |
 
 For corrected AGIPD data in keV at 9.3 keV, `scale` is the measured one-photon value (e.g. 9.055).
 `gpu.to_transfer(frames, dtype, scale)` gives the transfer form on the CPU; `GpuDecomposer(..., dtype=, scale=)` and
