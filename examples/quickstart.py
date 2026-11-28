@@ -1,7 +1,9 @@
-"""Quick start without real data: make a synthetic detector and signal, build the operator, decompose.
+"""
+Quick start without real data: make a synthetic detector and signal, build the operator, decompose.
 Run:  python examples/quickstart.py
 With your own data, replace the first block by geometry.from_poni(...) or geometry.from_crystfel(...)
-and load your frames as an (n, ...) float32 array."""
+and load your frames as an (n, ...) float32 array.
+"""
 import sys, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -14,6 +16,7 @@ try:
     from pyFAI.integrator.azimuthal import AzimuthalIntegrator
 except ImportError:
     from pyFAI.azimuthalIntegrator import AzimuthalIntegrator
+
 n, px = 256, 200e-6
 ai = AzimuthalIntegrator(dist=0.06, poni1=n / 2 * px, poni2=n / 2 * px, detector=Detector(px, px, max_shape=(n, n)),
                          wavelength=12.398419843320026 / 9.3 * 1e-10)
@@ -34,5 +37,6 @@ t = time.perf_counter()
 S, eta = decompose(frames, op)
 print(f'{len(frames)} frames on {"GPU" if gpu.available() else "CPU"} in {time.perf_counter() - t:.2f} s')
 m = S.mean(axis=0)
+
 for i in range(0, op.nq, 16):
     print(f'q = {op.q[i]:.2f} 1/A   ISO = {m[0, i]:9.1f}   ANISO = {m[1, i]:8.1f}   ANISO/ISO = {m[1, i] / m[0, i]:.3f}')
