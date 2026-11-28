@@ -1,19 +1,26 @@
-"""Shared test fixtures: a small synthetic detector with a known ISO/ANISO signal.
-Without a GPU the CUDA kernels run in Numba's CUDA simulator (slow, but checks the same code)."""
+"""
+Shared test fixtures: a small synthetic detector with a known ISO/ANISO signal.
+Without a GPU the CUDA kernels run in Numba's CUDA simulator (slow, but checks the same code).
+"""
 import os, shutil, sys
 from pathlib import Path
+
 if shutil.which('nvidia-smi') is None:
     os.environ.setdefault('NUMBA_ENABLE_CUDASIM', '1')
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pytest
 
+
 def make_setup():
     from pyFAI.detectors import Detector
+
     try:
         from pyFAI.integrator.azimuthal import AzimuthalIntegrator
     except ImportError:
         from pyFAI.azimuthalIntegrator import AzimuthalIntegrator
+
     from isoaniso import build_operator
     n, px = 96, 200e-6
     ai = AzimuthalIntegrator(dist=0.03, poni1=n / 2 * px, poni2=n / 2 * px,
@@ -32,7 +39,9 @@ def make_setup():
     rng = np.random.default_rng(1)
     frames = np.stack([raw * (1 + 0.1 * k) for k in range(6)]) * (1 + 1e-3 * rng.standard_normal((6, n, n)))
     frames[:, 3, 3] = np.nan                                                # a bad pixel
+
     return dict(ai=ai, good=good, op=op, frames=frames.astype(np.float32), S0=S0, S2=S2)
+
 
 @pytest.fixture(scope='session')
 def setup():

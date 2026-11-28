@@ -2,8 +2,10 @@ import numpy as np
 import pytest
 from isoaniso import Operator, cpu, gpu
 
+
 def rel(a, b):
     return np.linalg.norm(a - b) / np.linalg.norm(b)
+
 
 def test_operator_matches_pyfai(setup):
     # B @ image must equal pyFAI integrate2d sum_signal (same bins, same row order)
@@ -14,14 +16,16 @@ def test_operator_matches_pyfai(setup):
                        azimuth_range=(-180 / (1 + np.finfo(np.float32).eps), 180 / (1 + np.finfo(np.float32).eps)))
     assert rel(op.B @ img.ravel(), np.asarray(r.sum_signal, float).ravel()) < 1e-6
 
+
 def test_cpu_recovers_signal(setup):
     op, f = setup['op'], setup['frames']
     S, eta = cpu.decompose(f, op)
     ok = np.abs(op.R).sum(axis=(1, 2)) > 0
     q = op.q[ok]
     assert rel(S[0, 0, ok], setup['S0'](q)) < 1e-2                          # ISO
-    assert rel(S[0, 1, ok], setup['S2'](q)) < 5e-2                          # ANISO (weaker, binning error)
+    assert rel(S[0, 1, ok], setup['S2'](q)) < 5e-2                          # ANISO (a 20 times weaker signal)
     assert np.allclose(eta / eta[0], 1 + 0.1 * np.arange(len(f)), rtol=1e-2)  # normalization follows intensity
+
 
 def test_save_load(setup, tmp_path):
     op = setup['op']; op.save(tmp_path / 'op.npz')
@@ -29,19 +33,23 @@ def test_save_load(setup, tmp_path):
     S1, _ = cpu.decompose(setup['frames'], op); S2, _ = cpu.decompose(setup['frames'], op2)
     assert np.array_equal(S1, S2) and op2.meta == op.meta
 
+
 @pytest.mark.parametrize('mode', ['cake', 'folded'])
 def test_gpu_fp32_matches_cpu_fp64(setup, mode):
     if not gpu.available():
         pytest.skip('no GPU and no CUDA simulator')
+
     op, f = setup['op'], setup['frames']
     Sc, ec = cpu.decompose(f, op)
     Sg, eg = gpu.GpuDecomposer(op, kmax=4, mode=mode).decompose(f)        # kmax=4: also tests splitting into trains
     assert rel(Sg.astype(float), Sc) < 1e-5
     assert rel(eg.astype(float), ec) < 1e-5
 
+
 def test_gpu_pair_accumulate(setup):
     if not gpu.available():
         pytest.skip('no GPU and no CUDA simulator')
+
     op, f = setup['op'], setup['frames'][:4]
     d = gpu.GpuDecomposer(op, kmax=4)
     d.run(np.ascontiguousarray(f.reshape(-1)), 4)
@@ -52,10 +60,12 @@ def test_gpu_pair_accumulate(setup):
     scale = np.abs(S[:4] / eta[:4, None, None]).max()
     assert np.abs(d.live_curve() - ref).max() < 1e-5 * scale
 
+
 def holes(f, frac=0.05, seed=2):
     # different random dead pixels in every frame, like per-cell bad pixels of AGIPD
     g = f.copy(); g[np.random.default_rng(seed).random(g.shape) < frac] = np.nan
     return g
+
 
 def test_dynamic_mask_cpu(setup):
     op, f = setup['op'], holes(setup['frames'])
@@ -69,9 +79,11 @@ def test_dynamic_mask_cpu(setup):
     Sn, _ = cpu.decompose(setup['frames'], op, dynamic_mask=True)
     assert rel(Sn[:, :, ok], Sc[:, :, ok]) < 1e-8
 
+
 def test_dynamic_mask_gpu(setup):
     if not gpu.available():
         pytest.skip('no GPU and no CUDA simulator')
+
     op, f = setup['op'], holes(setup['frames'])
     Sc, ec = cpu.decompose(f, op, dynamic_mask=True)
     Sg, eg = gpu.GpuDecomposer(op, kmax=4, mode='dynamic').decompose(f)
@@ -79,6 +91,7 @@ def test_dynamic_mask_gpu(setup):
     assert np.array_equal(v, np.isfinite(Sg))
     assert rel(Sg[v].astype(float), Sc[v]) < 1e-5
     assert rel(eg.astype(float), ec) < 1e-5
+
 
 def test_module_transposed(setup):
     # 16 modules of 6 x 96 pixels; the transposed operator on transposed modules gives the same result
